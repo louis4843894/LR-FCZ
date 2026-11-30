@@ -50,21 +50,36 @@ export function selectPublishedGuildDefenseHistory(payload: PublishedGuildDefens
   } else {
     history = payload;
   }
-  const selected = history.snapshots.find(snapshot => snapshot.id === id) ?? null;
+  const snapshots = history.snapshots.map(snapshot => ({ ...snapshot, week: defenseWeek(snapshot.capturedAt) }));
+  const selected = snapshots.find(snapshot => snapshot.id === id) ?? null;
   const version = selected ? history.versions[selected.id] : undefined;
   const view: GuildDefenseHistory = {
-    snapshots: history.snapshots, selected, screen: version?.screen ?? null, comparison: version?.comparison ?? null,
+    snapshots, selected, screen: version?.screen ?? null, comparison: version?.comparison ?? null,
   };
   return { view, deployment: version?.deployment ?? null };
 }
 
 const alias = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 20);
 const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' });
+const dayMs = 24 * 60 * 60 * 1000;
+
+function weekTuesday(day: Date) {
+  day.setUTCDate(day.getUTCDate() + 1 - (day.getUTCDay() + 6) % 7);
+  return day;
+}
 
 export function defenseWeek(timestamp: string) {
   const taipei = new Date(`${date.format(new Date(timestamp))}T00:00:00Z`);
-  taipei.setUTCDate(taipei.getUTCDate() - (taipei.getUTCDay() + 6) % 7);
-  return taipei.toISOString().slice(0, 10);
+  // Monday's adjustment belongs to the cycle named for the following Tuesday.
+  return weekTuesday(taipei).toISOString().slice(0, 10);
+}
+
+export function defenseWeekLabel(week: string) {
+  const tuesday = Date.parse(`${week}T00:00:00Z`);
+  const year = new Date(tuesday + 2 * dayMs).getUTCFullYear();
+  const first = weekTuesday(new Date(Date.UTC(year, 0, 4)));
+  const number = 1 + (tuesday - first.getTime()) / (7 * dayMs);
+  return `${year} 年第 ${number} 週`;
 }
 
 async function screenHistory(guildAlias: string): Promise<ScreenCopy[]> {

@@ -1,8 +1,6 @@
 import Link from 'next/link';
 import { defenseChangeLabels } from '../../lib/guild-war-diff';
-import type { GuildDefenseHistory } from '../../lib/guild-war-history';
-
-const time = (value: string) => new Date(value).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
+import { defenseWeek, defenseWeekLabel, type GuildDefenseHistory } from '../../lib/guild-war-history';
 
 export function defenseLink(tower?: string, version?: string, q?: string, fragment = 'defense') {
   const search = new URLSearchParams();
@@ -12,22 +10,28 @@ export function defenseLink(tower?: string, version?: string, q?: string, fragme
   return `?${search.toString()}#${fragment}`;
 }
 
-export function GuildDefenseHistoryNav({ history, tower, q }: { history?: GuildDefenseHistory; tower?: string; q?: string }) {
+export function GuildDefenseHistoryNav({ history, publishedAt, tower, q }: {
+  history?: GuildDefenseHistory; publishedAt?: string; tower?: string; q?: string;
+}) {
   const snapshots = history?.snapshots ?? [];
-  const selected = history?.selected;
-  const weeks = [...new Set(snapshots.map(snapshot => snapshot.week))];
-  const versions = snapshots.filter(snapshot => snapshot.week === selected?.week);
+  const published = publishedAt ? snapshots.find(snapshot =>
+    snapshot.kind === 'defense' && Date.parse(snapshot.capturedAt) === Date.parse(publishedAt),
+  ) ?? { id: undefined, week: defenseWeek(publishedAt), capturedAt: publishedAt, kind: 'defense' as const } : undefined;
+  const entries = published && !published.id ? [...snapshots, published] : [...snapshots];
+  entries.sort((a, b) => Date.parse(b.capturedAt) - Date.parse(a.capturedAt));
+  const selected = history?.selected ?? published;
+  const weeks = [...new Set(entries.map(snapshot => snapshot.week))];
+  const versions = entries.filter(snapshot => snapshot.week === selected?.week);
   return <div className="war-history">
     <nav className="war-weekly-nav" aria-label="每週防禦快照">
       <strong>每週防禦</strong>
-      <Link href={defenseLink(tower, undefined, q)} aria-current={selected ? undefined : 'page'}>原有快照</Link>
       {weeks.map(week => <Link key={week} aria-current={week === selected?.week ? 'page' : undefined}
-        href={defenseLink(tower, snapshots.find(snapshot => snapshot.week === week)?.id, q)}>{week.slice(5).replace('-', '/')} 當週</Link>)}
+        href={defenseLink(tower, entries.find(snapshot => snapshot.week === week)?.id, q)}>{defenseWeekLabel(week)}</Link>)}
     </nav>
     {snapshots.length === 0 && <p className="war-history-status">目前可查看已發布的防禦。每週快照待同步。</p>}
     {versions.length > 1 && <nav className="war-version-nav" aria-label="本週各次採集">
-      {versions.map(version => <Link key={version.id} aria-current={version.id === selected?.id ? 'page' : undefined}
-        href={defenseLink(tower, version.id, q)}>{time(version.capturedAt)} · {version.kind === 'screen' ? '畫面概況' : '駐防配置'}</Link>)}
+      {versions.map((version, index) => <Link key={version.id ?? version.capturedAt} aria-current={version.id === selected?.id ? 'page' : undefined}
+        href={defenseLink(tower, version.id, q)}>第 {versions.length - index} 次 · {version.kind === 'screen' ? '畫面概況' : '駐防配置'}</Link>)}
     </nav>}
   </div>;
 }
@@ -36,8 +40,8 @@ export function WeeklyDefenseScreen({ history }: { history: GuildDefenseHistory 
   if (!history.screen || !history.selected) return null;
   const opened = history.screen.filter(tower => tower.lineupOpened === true).length;
   return <div className="war-weekly-summary">
-    <h3>本週遊戲畫面概況</h3>
-    <p>我方調整防禦期間，採集於 {time(history.selected.capturedAt)}。已核對 {opened}／{history.screen.length} 座塔的駐防畫面。</p>
+    <h3>遊戲畫面概況</h3>
+    <p>我方調整防禦期間已核對 {opened}／{history.screen.length} 座塔的駐防畫面。</p>
     <p>完整角色、順序、裝備和詞條等可比對欄位尚待取得。</p>
     <ul className="war-tower-grid" aria-label="我方塔畫面計數">
       {[...history.screen].sort((a, b) => a.number - b.number).map(tower => <li className="war-tower" key={tower.number}>
@@ -55,7 +59,7 @@ export function WeeklyDefenseChanges({ history, tower }: { history: GuildDefense
   if (!comparison) return null;
   const changes = comparison.towers[tower];
   return <section className="war-weekly-changes" aria-label="此塔配置差異">
-    <h4>比對 {time(comparison.previous.capturedAt)} 的快照</h4>
+    <h4>與上一份完整駐防快照比對</h4>
     {!changes?.comparable ? <p>兩份快照需要都有此塔駐防明細才能比對。</p> : changes.changes.length ? <ul>
       {changes.changes.map(({ kind, defender, detail }, index) => <li key={index}>
         <span className="war-change-badge" data-kind={kind}>{defenseChangeLabels[kind]}</span>
