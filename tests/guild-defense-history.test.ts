@@ -9,6 +9,12 @@ import { GuildWarPanel } from '../app/_components/guild-war-panel';
 import { GuildDefenseHistoryNav } from '../app/_components/guild-defense-history';
 import { defenseWeek, defenseWeekLabel, selectPublishedGuildDefenseHistory, type PublishedGuildDefenseHistory } from '../lib/guild-war-history';
 
+const oldDeployment = {
+  seasonNo: 454, battleNo: 2, seasonStatus: 'second_standby', status: 'partial',
+  capturedAt: '2026-11-26T10:05:41Z', historicalContext: false,
+  uniqueHumanDefenders: 0, unitCount: 0, equippedCount: 0, towers: [],
+};
+
 describe('weekly guild defense navigation', () => {
   it('counts Monday adjustment in the coming Tuesday cycle in Taipei', () => {
     expect(defenseWeek('2026-11-29T15:59:59Z')).toBe('2026-11-24');
@@ -30,29 +36,36 @@ describe('weekly guild defense navigation', () => {
     expect(plain?.view.selected?.week).toBe('2026-12-01');
   });
 
-  it('labels each week with its Tuesday and lists acquisitions by order', () => {
+  it('opens the latest usable week and maps old links to that week’s newest capture', () => {
     vi.stubGlobal('React', React);
     try {
       const history: PublishedGuildDefenseHistory = {
         snapshots: [
+          { id: 'missing', week: '2026-12-07', capturedAt: '2026-12-08T09:00:00Z', kind: 'screen' },
           { id: 'tuesday', week: '2026-11-30', capturedAt: '2026-12-01T03:00:00Z', kind: 'screen' },
           { id: 'monday', week: '2026-11-30', capturedAt: '2026-11-30T14:26:12Z', kind: 'screen' },
-          { id: 'original', week: '2026-11-23', capturedAt: '2026-11-26T10:05:41Z', kind: 'defense' },
+          { id: 'original', week: '2026-11-23', capturedAt: oldDeployment.capturedAt, kind: 'defense' },
         ],
-        versions: {},
+        versions: {
+          tuesday: { screen: [{ number: 10, occupied: 4, capacity: 4 }], comparison: null, deployment: null },
+          monday: { screen: [{ number: 10, occupied: 3, capacity: 4 }], comparison: null, deployment: null },
+          original: { screen: null, comparison: null, deployment: oldDeployment },
+        },
       };
+      const latest = selectPublishedGuildDefenseHistory(history, undefined);
+      expect(latest?.view.selected?.id).toBe('tuesday');
+      expect(selectPublishedGuildDefenseHistory(history, 'monday')?.view.screen?.[0].occupied).toBe(4);
+      expect(selectPublishedGuildDefenseHistory(history, 'original')?.deployment).toBe(oldDeployment);
       const html = renderToStaticMarkup(React.createElement(GuildDefenseHistoryNav, {
-        history: selectPublishedGuildDefenseHistory(history, 'tuesday')?.view,
-        publishedAt: history.snapshots[2].capturedAt,
+        history: latest?.view,
+        publishedAt: oldDeployment.capturedAt,
         tower: '10',
       }));
       expect(html).toContain('第 49 週 · 2026/12/01');
       expect(html).toContain('第 48 週 · 2026/11/24');
-      expect(html).toContain('第 2 次 · 畫面概況');
-      expect(html).toContain('第 1 次 · 畫面概況');
-      expect(html).toContain('defense=monday#defense');
+      expect(html).toContain('defense=tuesday#defense');
       expect(html).toContain('defense=original#defense');
-      expect(html).not.toMatch(/原有快照|11\/26|11\/30/);
+      expect(html).not.toMatch(/本週各次採集|第 \d+ 次|defense=monday|第 50 週|11\/26|11\/30/);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -66,9 +79,7 @@ describe('weekly guild defense navigation', () => {
         war: {
           overview: null, savedConfigurations: [], deployedTeams: 0,
           deployment: {
-            seasonNo: 454, battleNo: 2, seasonStatus: 'second_standby', status: 'partial',
-            capturedAt: '2026-11-26T10:05:41Z', historicalContext: false,
-            uniqueHumanDefenders: 0, unitCount: 0, equippedCount: 0,
+            ...oldDeployment,
             towers: [{ code: 31, number: 10, label: '主堡', readState: 'not_read', screenObservation: undefined,
               defenderCount: null, defenders: null }],
           },

@@ -50,8 +50,8 @@ function TowerScreenObservation({ observation }: { observation: NonNullable<Towe
 }
 
 export function GuildWarPanel({war,towerCode,history,q}:{war:War;towerCode?:string;history?:GuildDefenseHistory;q?:string}){
- if(!war)return <section className="reference-panel" id="defense"><h2>公會戰防禦</h2><p>此公會的十座塔配置尚未取得，無法判定哪些成員駐防。一般編隊與 PVP 防禦不列為公會戰防禦。</p></section>;
- const deployment=war.deployment;
+ if(!war&&!history?.screen)return <section className="reference-panel" id="defense"><h2>公會戰防禦</h2><p>此公會的十座塔配置尚未取得，無法判定哪些成員駐防。一般編隊與 PVP 防禦不列為公會戰防禦。</p></section>;
+ const deployment=war?.deployment;
  const selected=deployment?.towers.find(t=>t.number!==null&&String(t.number)===towerCode)??deployment?.towers.find(t=>String(t.code)===towerCode)??deployment?.towers[0];
  const hasScreenObservations=deployment?.towers.some(t=>t.screenObservation);
  const version=history?.selected?.id;
@@ -87,8 +87,8 @@ export function GuildWarPanel({war,towerCode,history,q}:{war:War;towerCode?:stri
      </details>;
    })}
  </section>}
- </>:war.overview?<><p>第 {war.overview.seasonNo} 期{war.overview.battleNo!==null?` · 第 ${war.overview.battleNo} 場`:""} · 塔總覽取得於 {time(war.overview.capturedAt)}。{war.overview.ageHours>0?`資料距今 ${war.overview.ageHours} 小時，戰況可能已變更。`:""}</p><p>已取得 {war.overview.towers.length} 座塔的識別；塔內駐防尚未取得，不能判定為空塔。</p><div className="war-tower-grid">{war.overview.towers.map(t=><div className="war-tower" key={t.code}><strong className="war-tower-heading"><TowerHeading label={t.label} code={t.code}/></strong><span>駐防尚未取得</span></div>)}</div></>:null}
- {war.savedConfigurations.map(config=><details className="war-saved-configuration" key={config.alias}><summary>已儲存的個人防禦設定 · {config.teams.reduce((n,t)=>n+t.units.length,0)} 角色（部署未確認）</summary><p>取得於 {time(config.capturedAt)}。這份資料是個人已儲存設定，尚未核對實際駐防塔與成員，不計入已部署隊伍。</p><WarTeams teams={config.teams} scope={config.alias} retrievedAt={config.capturedAt} title="個人儲存的防禦設定" subtitle="部署尚未確認，不計入塔內駐防"/></details>)}
+ </>:war?.overview?<><p>第 {war.overview.seasonNo} 期{war.overview.battleNo!==null?` · 第 ${war.overview.battleNo} 場`:""} · 塔總覽取得於 {time(war.overview.capturedAt)}。{war.overview.ageHours>0?`資料距今 ${war.overview.ageHours} 小時，戰況可能已變更。`:""}</p><p>已取得 {war.overview.towers.length} 座塔的識別；塔內駐防尚未取得，不能判定為空塔。</p><div className="war-tower-grid">{war.overview.towers.map(t=><div className="war-tower" key={t.code}><strong className="war-tower-heading"><TowerHeading label={t.label} code={t.code}/></strong><span>駐防尚未取得</span></div>)}</div></>:null}
+ {war?.savedConfigurations.map(config=><details className="war-saved-configuration" key={config.alias}><summary>已儲存的個人防禦設定 · {config.teams.reduce((n,t)=>n+t.units.length,0)} 角色（部署未確認）</summary><p>取得於 {time(config.capturedAt)}。這份資料是個人已儲存設定，尚未核對實際駐防塔與成員，不計入已部署隊伍。</p><WarTeams teams={config.teams} scope={config.alias} retrievedAt={config.capturedAt} title="個人儲存的防禦設定" subtitle="部署尚未確認，不計入塔內駐防"/></details>)}
  </>}
  </section>;
 }

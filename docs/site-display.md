@@ -17,7 +17,7 @@ python scripts/validate_site_display.py
 
 只更新一個公會的每週防禦時，使用 `python scripts/sync_guild_access_display.py --guild <公會頁別名> --refresh-weekly --apply`。同步程式保留此公會原有的顯示欄位及已刊登的快照，並核對匿名存取確實受阻。每週畫面只發布可顯示的塔狀態與計數，截圖仍存於本機。
 
-公會頁以台北時間計算週次，並在週次旁標示該週週二的日期。週一的調整畫面歸入隔天週二的週次，同一週的快照按採集順序編號。
+公會頁以台北時間計算週次，並在週次旁標示該週週二的日期。週一的調整畫面歸入隔天週二的週次。頁面預設開啟最新一週，每週顯示該週最新的快照。
 
 中途中斷可指定該次 `data/research/runtime.private/site-display-<時間>` 目錄作 `--resume`，重用已驗證的顯示片段。若原始有效資料已更新，應開啟新一輪匯出，不混用舊片段。
 

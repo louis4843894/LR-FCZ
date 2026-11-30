@@ -14,25 +14,17 @@ export function GuildDefenseHistoryNav({ history, publishedAt, tower, q }: {
   history?: GuildDefenseHistory; publishedAt?: string; tower?: string; q?: string;
 }) {
   const snapshots = history?.snapshots ?? [];
-  const published = publishedAt ? snapshots.find(snapshot =>
-    snapshot.kind === 'defense' && Date.parse(snapshot.capturedAt) === Date.parse(publishedAt),
-  ) ?? { id: undefined, week: defenseWeek(publishedAt), capturedAt: publishedAt, kind: 'defense' as const } : undefined;
-  const entries = published && !published.id ? [...snapshots, published] : [...snapshots];
-  entries.sort((a, b) => Date.parse(b.capturedAt) - Date.parse(a.capturedAt));
-  const selected = history?.selected ?? published;
-  const weeks = [...new Set(entries.map(snapshot => snapshot.week))];
-  const versions = entries.filter(snapshot => snapshot.week === selected?.week);
+  const published = publishedAt && Number.isFinite(Date.parse(publishedAt))
+    ? { id: undefined, week: defenseWeek(publishedAt) } : undefined;
+  const weeks = snapshots.length ? snapshots : published ? [published] : [];
+  const selected = history?.selected ?? weeks[0];
   return <div className="war-history">
     <nav className="war-weekly-nav" aria-label="每週防禦快照">
       <strong>每週防禦</strong>
-      {weeks.map(week => <Link key={week} aria-current={week === selected?.week ? 'page' : undefined}
-        href={defenseLink(tower, entries.find(snapshot => snapshot.week === week)?.id, q)}>{defenseWeekLabel(week)}</Link>)}
+      {weeks.map(({ id, week }) => <Link key={week} aria-current={week === selected?.week ? 'page' : undefined}
+        href={defenseLink(tower, id, q)}>{defenseWeekLabel(week)}</Link>)}
     </nav>
     {snapshots.length === 0 && <p className="war-history-status">目前可查看已發布的防禦。每週快照待同步。</p>}
-    {versions.length > 1 && <nav className="war-version-nav" aria-label="本週各次採集">
-      {versions.map((version, index) => <Link key={version.id ?? version.capturedAt} aria-current={version.id === selected?.id ? 'page' : undefined}
-        href={defenseLink(tower, version.id, q)}>第 {versions.length - index} 次 · {version.kind === 'screen' ? '畫面概況' : '駐防配置'}</Link>)}
-    </nav>}
   </div>;
 }
 

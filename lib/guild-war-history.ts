@@ -50,8 +50,13 @@ export function selectPublishedGuildDefenseHistory(payload: PublishedGuildDefens
   } else {
     history = payload;
   }
-  const snapshots = history.snapshots.map(snapshot => ({ ...snapshot, week: defenseWeek(snapshot.capturedAt) }));
-  const selected = snapshots.find(snapshot => snapshot.id === id) ?? null;
+  const candidates = history.snapshots.filter(snapshot => {
+    const version = history.versions[snapshot.id];
+    const view = snapshot.kind === 'screen' ? version?.screen : version?.deployment;
+    return view && Number.isFinite(Date.parse(snapshot.capturedAt));
+  })
+    .map(snapshot => ({ ...snapshot, week: defenseWeek(snapshot.capturedAt) }));
+  const { snapshots, selected } = latestWeeklyDefense(candidates, id);
   const version = selected ? history.versions[selected.id] : undefined;
   const view: GuildDefenseHistory = {
     snapshots, selected, screen: version?.screen ?? null, comparison: version?.comparison ?? null,
@@ -60,7 +65,7 @@ export function selectPublishedGuildDefenseHistory(payload: PublishedGuildDefens
 }
 
 const alias = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 20);
-const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' });
+const date = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' });
 const dayMs = 24 * 60 * 60 * 1000;
 
 function weekTuesday(day: Date) {
@@ -69,9 +74,21 @@ function weekTuesday(day: Date) {
 }
 
 export function defenseWeek(timestamp: string) {
-  const taipei = new Date(`${date.format(new Date(timestamp))}T00:00:00Z`);
+  const parts = date.formatToParts(new Date(timestamp));
+  const part = (name: string) => Number(parts.find(value => value.type === name)?.value);
+  const taipei = new Date(Date.UTC(part('year'), part('month') - 1, part('day')));
   // Monday's adjustment belongs to the cycle named for the following Tuesday.
   return weekTuesday(taipei).toISOString().slice(0, 10);
+}
+
+function latestWeeklyDefense(candidates: Snapshot[], id: string | undefined) {
+  const requestedWeek = candidates.find(snapshot => snapshot.id === id)?.week;
+  const byWeek = new Map<string, Snapshot>();
+  for (const snapshot of [...candidates].sort((a, b) => Date.parse(b.capturedAt) - Date.parse(a.capturedAt))) {
+    if (!byWeek.has(snapshot.week)) byWeek.set(snapshot.week, snapshot);
+  }
+  const snapshots = [...byWeek.values()];
+  return { snapshots, selected: (requestedWeek ? byWeek.get(requestedWeek) : undefined) ?? snapshots[0] ?? null };
 }
 
 export function defenseWeekLabel(week: string) {
@@ -139,9 +156,11 @@ export async function getGuildDefenseHistory(guildAlias: string, id: string | un
     id: alias(`${guildAlias}/${copy.capturedAt}`), week: defenseWeek(copy.capturedAt),
     capturedAt: copy.capturedAt, kind: 'screen' as const,
   } }));
-  const snapshots: Snapshot[] = [...defenses.map(entry => entry.snapshot), ...visible.map(entry => entry.snapshot)]
+  const candidates: Snapshot[] = [...defenses.map(entry => entry.snapshot), ...visible.map(entry => entry.snapshot)]
     .sort((left, right) => Date.parse(right.capturedAt) - Date.parse(left.capturedAt));
-  const selected = snapshots.find(snapshot => snapshot.id === id) ?? null;
+  const { snapshots, selected } = publishing
+    ? { snapshots: candidates, selected: candidates.find(snapshot => snapshot.id === id) ?? null }
+    : latestWeeklyDefense(candidates, id);
   const index = defenses.findIndex(entry => entry.snapshot.id === selected?.id);
   const deployment = defenses[index]?.record;
   const previous = index >= 0 ? defenses[index + 1] : undefined;
@@ -167,7 +186,7 @@ export async function getGuildDefenseHistory(guildAlias: string, id: string | un
 }
 
 export async function exportGuildDefenseHistory(guildAlias: string): Promise<PublishedGuildDefenseHistory | null> {
-  const history = await getGuildDefenseHistory(guildAlias, undefined);
+  const history = await getGuildDefenseHistory(guildAlias, undefined, true);
   if (!history) return null;
   const snapshots = history.view.snapshots;
   const versions: PublishedGuildDefenseHistory['versions'] = {};
