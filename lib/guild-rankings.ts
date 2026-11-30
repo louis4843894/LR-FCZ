@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
 import {readRankedGuildStore,readGuildWarStore} from "./local-game-data";
 import {getGuildWar,type WarRecord} from "./guild-war";
 import {displaySourceText} from "./display-text";
-import type {PublishedGuildDefenseHistory} from './guild-war-history';
+import type {PublishedGuildDefensePayload} from './guild-war-history';
 
 type Guild={guildId:string;rank:number;score:number;name:string;gradeId:number;gradeLabel:string;memberCount:number;memberCapacity:number;level:number;nationalFlag:string;retrievedAt:string};
 type Roster={guildId:string;name:string;level:number;capturedAt:string;observedMemberTotal:number;memberCapacity:number;membersRetrieved:number;membershipComplete:boolean;members:{playerId:string;name:string;level:number;role:string}[]};
@@ -52,7 +52,7 @@ async function getLocalGuildRankings(){
     defenseTeams:warRecords.filter(r=>rankedGuildIds.has(r.guildId)&&r.kind==='deployed_defense').reduce((n,r)=>n+(r.towers??[]).reduce((m,t)=>m+(t.defenders??[]).reduce((k,d)=>k+d.teams.length,0),0),0)};
 }
 
-type RankedGuildData = NonNullable<Awaited<ReturnType<typeof getLocalRankedGuild>>> & {weeklyDefense?: PublishedGuildDefenseHistory};
+type RankedGuildData = NonNullable<Awaited<ReturnType<typeof getLocalRankedGuild>>> & {weeklyDefense?: PublishedGuildDefensePayload};
 
 export async function getRankedGuild(guildAlias:string,client?:SupabaseClient,archivedDeployment?:WarRecord):Promise<RankedGuildData | null>{
   if(!/^[a-f0-9]{20}$/.test(guildAlias))return null;

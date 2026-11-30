@@ -3,6 +3,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { getCharacterReference } from './character-reference';
 import { displaySourceText } from './display-text';
 import { equipmentName } from './equipment-filters';
@@ -33,9 +34,22 @@ export type PublishedGuildDefenseHistory = {
   snapshots: Snapshot[];
   versions: Record<string, PublishedVersion>;
 };
+export type PublishedGuildDefensePayload = PublishedGuildDefenseHistory | {
+  encoding: 'gzip-base64';
+  data: string;
+};
 
-export function selectPublishedGuildDefenseHistory(history: PublishedGuildDefenseHistory | undefined, id: string | undefined) {
-  if (!history) return null;
+export function selectPublishedGuildDefenseHistory(payload: PublishedGuildDefensePayload | undefined, id: string | undefined) {
+  if (!payload) return null;
+  let history: PublishedGuildDefenseHistory;
+  if ('encoding' in payload) {
+    if (payload.encoding !== 'gzip-base64' || typeof payload.data !== 'string' || payload.data.length > 16 * 1024 * 1024) {
+      throw new Error('每週防禦快照格式不符');
+    }
+    history = JSON.parse(gunzipSync(Buffer.from(payload.data, 'base64'), { maxOutputLength: 80 * 1024 * 1024 }).toString('utf8'));
+  } else {
+    history = payload;
+  }
   const selected = history.snapshots.find(snapshot => snapshot.id === id) ?? null;
   const version = selected ? history.versions[selected.id] : undefined;
   const view: GuildDefenseHistory = {

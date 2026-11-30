@@ -1,8 +1,10 @@
 """Upload the validated guild display models to the private Supabase table."""
 
 import argparse
+import base64
 import gzip
 import hashlib
+from io import BytesIO
 import json
 import os
 import re
@@ -11,6 +13,35 @@ from urllib.request import urlopen
 
 from export_site_display import ASSET, ORIGIN, ROOT, assert_safe, rewrite, strings, validate_png
 from import_supabase import anon_client, rpc, service_client, SupabaseApiError
+
+MAX_WEEKLY_COMPRESSED = 12 * 1024 * 1024
+MAX_WEEKLY_EXPANDED = 80 * 1024 * 1024
+
+
+def pack_weekly_history(history):
+    assert_safe(history)
+    raw = json.dumps(history, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode('utf-8')
+    if len(raw) > MAX_WEEKLY_EXPANDED:
+        raise ValueError('Weekly guild history exceeds the display size limit')
+    packed = gzip.compress(raw, mtime=0)
+    if len(packed) > MAX_WEEKLY_COMPRESSED:
+        raise ValueError('Weekly guild history exceeds the compressed size limit')
+    return {'encoding': 'gzip-base64', 'data': base64.b64encode(packed).decode('ascii')}
+
+
+def unpack_weekly_history(history):
+    if not history or 'encoding' not in history:
+        return history
+    if history['encoding'] != 'gzip-base64' or len(history['data']) > MAX_WEEKLY_COMPRESSED * 4 // 3:
+        raise ValueError('Invalid compressed weekly guild history')
+    packed = base64.b64decode(history['data'], validate=True)
+    with gzip.GzipFile(fileobj=BytesIO(packed)) as archive:
+        raw = archive.read(MAX_WEEKLY_EXPANDED + 1)
+    if len(raw) > MAX_WEEKLY_EXPANDED:
+        raise ValueError('Weekly guild history exceeds the display size limit')
+    result = json.loads(raw)
+    assert_safe(result)
+    return result
 
 
 def load_guild_models():
@@ -28,7 +59,10 @@ def load_guild_models():
         if (model["kind"], model["schemaVersion"], model["name"]) != ("lr-site-display", 1, name):
             raise ValueError(f"Invalid guild display snapshot: {name}")
         assert_safe(model)
-        models.append({"name": name, "model": model["data"]})
+        data = model['data']
+        if history := data.get('weeklyDefense'):
+            data = {**data, 'weeklyDefense': pack_weekly_history(history)}
+        models.append({"name": name, "model": data})
     index = next(row["model"] for row in models if row["name"] == "guilds")
     expected = {"guild-" + guild["alias"] for guild in index["guilds"]} | {"guilds"}
     if len(models) != 101 or {row["name"] for row in models} != expected:
@@ -120,7 +154,8 @@ def main():
         if len(current) != 1 or current[0]['name'] != name:
             raise RuntimeError('The existing private guild display was not found')
         model = current[0]['model']
-        published = merge_weekly_history(model.get('weeklyDefense'), weekly)
+        previous = unpack_weekly_history(model.get('weeklyDefense'))
+        published = pack_weekly_history(merge_weekly_history(previous, weekly))
         models = [{'name': name, 'model': {**model, 'weeklyDefense': published}}]
         assert_safe(models)
     saved = client.request("POST", endpoint, params={"on_conflict": "name", "select": "name"},
