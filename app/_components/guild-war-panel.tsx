@@ -56,7 +56,7 @@ export function GuildWarPanel({war,towerCode,history,q}:{war:War;towerCode?:stri
  const hasScreenObservations=deployment?.towers.some(t=>t.screenObservation);
  const version=history?.selected?.id;
  return <section className="reference-panel" id="defense" data-collapse-scope><h2>公會戰防禦</h2>
- {history&&<GuildDefenseHistoryNav history={history} tower={towerCode} q={q}/>}
+ {(history||deployment)&&<GuildDefenseHistoryNav history={history} tower={towerCode} q={q}/>}
  {history?.screen?<WeeklyDefenseScreen history={history}/>:<><CollapseControls/>
  {deployment?<><p>第 {deployment.seasonNo} 期 · 第 {deployment.battleNo} 場 · {deployment.historicalContext?"歷史對手":"防禦"}配置取得於 {time(deployment.capturedAt)}。非即時戰況，配置可能已變更。</p><p className="war-deployment-summary">{hasScreenObservations?"已取得詳細配置":"已讀取"} {deployment.towers.filter(t=>t.readState==='success').length}／{deployment.towers.length} 座塔 · {deployment.uniqueHumanDefenders} 位真人駐防 · {deployment.unitCount} 角色 · {deployment.equippedCount.toLocaleString("zh-TW")} 件裝備。</p>
  <nav className="war-tower-grid" aria-label="選擇防禦塔">{deployment.towers.map(t=>{

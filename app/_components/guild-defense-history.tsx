@@ -12,8 +12,9 @@ export function defenseLink(tower?: string, version?: string, q?: string, fragme
   return `?${search.toString()}#${fragment}`;
 }
 
-export function GuildDefenseHistoryNav({ history, tower, q }: { history: GuildDefenseHistory; tower?: string; q?: string }) {
-  const { snapshots, selected } = history;
+export function GuildDefenseHistoryNav({ history, tower, q }: { history?: GuildDefenseHistory; tower?: string; q?: string }) {
+  const snapshots = history?.snapshots ?? [];
+  const selected = history?.selected;
   const weeks = [...new Set(snapshots.map(snapshot => snapshot.week))];
   const versions = snapshots.filter(snapshot => snapshot.week === selected?.week);
   return <div className="war-history">
@@ -23,6 +24,7 @@ export function GuildDefenseHistoryNav({ history, tower, q }: { history: GuildDe
       {weeks.map(week => <Link key={week} aria-current={week === selected?.week ? 'page' : undefined}
         href={defenseLink(tower, snapshots.find(snapshot => snapshot.week === week)?.id, q)}>{week.slice(5).replace('-', '/')} 當週</Link>)}
     </nav>
+    {snapshots.length === 0 && <p className="war-history-status">目前可查看已發布的防禦。每週快照待同步。</p>}
     {versions.length > 1 && <nav className="war-version-nav" aria-label="本週各次採集">
       {versions.map(version => <Link key={version.id} aria-current={version.id === selected?.id ? 'page' : undefined}
         href={defenseLink(tower, version.id, q)}>{time(version.capturedAt)} · {version.kind === 'screen' ? '畫面概況' : '駐防配置'}</Link>)}

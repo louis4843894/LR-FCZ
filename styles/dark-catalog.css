@@ -150,6 +150,7 @@ body{background:var(--canvas);color:var(--ink)}
   gap: 8px;
 }
 .war-weekly-nav > strong { margin-right: 4px; }
+.war-history .war-history-status { margin: 8px 0 0; color: #b9cbd4; }
 .war-version-nav { margin-top: 10px; }
 .war-weekly-nav a, .war-version-nav a {
   padding: 6px 11px;
