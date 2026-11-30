@@ -13,7 +13,13 @@ import { getGuildWar, type WarRecord } from './guild-war';
 import { localDatabase } from './local-game-data';
 import { getVerifiedEquipmentList } from './verified-equipment';
 
-type ScreenTower = { number: number; occupied: number; capacity: number; lineupOpened?: boolean };
+type ScreenPosition = {
+  position: number;
+  element: string | null;
+  character: { id: string; name: string; imageUrl: string } | null;
+};
+type ScreenDefender = { name: string; level: number | null; positions: ScreenPosition[] };
+type ScreenTower = { number: number; occupied: number; capacity: number; lineupOpened?: boolean; defenders?: ScreenDefender[] };
 type ScreenCopy = {
   sourceKind: 'guildwar-own-weekly-screen'; guildAlias: string; capturedAt: string; towers: ScreenTower[];
 };
@@ -99,6 +105,20 @@ export function defenseWeekLabel(week: string) {
   return `第 ${number} 週 · ${week.replaceAll('-', '/')}`;
 }
 
+function validScreenDefenders(tower: ScreenTower) {
+  if (tower.defenders === undefined) return true;
+  return Array.isArray(tower.defenders) && tower.defenders.length <= tower.occupied && tower.defenders.every(defender =>
+    defender && typeof defender.name === 'string' && defender.name.trim().length > 0 && defender.name.length <= 80 &&
+    (defender.level === null || (Number.isInteger(defender.level) && defender.level > 0)) &&
+    Array.isArray(defender.positions) && defender.positions.length <= 20 &&
+    defender.positions.every(slot => slot && Number.isInteger(slot.position) && slot.position > 0 && slot.position <= 20 &&
+      (slot.element === null || /^(FIRE|WATER|TREE|LIGHT|DARK)$/.test(slot.element)) &&
+      (slot.character === null || (slot.character && /^[A-Za-z0-9_-]+$/.test(slot.character.id) &&
+        typeof slot.character.name === 'string' && slot.character.name.trim().length > 0 &&
+        /^\/site-assets\/characters\/[A-Za-z0-9_-]+\.[a-f0-9]{12}\.png$/.test(slot.character.imageUrl)))) &&
+    new Set(defender.positions.map(slot => slot.position)).size === defender.positions.length);
+}
+
 async function screenHistory(guildAlias: string): Promise<ScreenCopy[]> {
   const directory = path.join(process.cwd(), 'data/local/guild-war-weekly');
   const files = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
@@ -117,7 +137,7 @@ async function screenHistory(guildAlias: string): Promise<ScreenCopy[]> {
       !Number.isFinite(Date.parse(row.capturedAt)) || !Array.isArray(row.towers) || row.towers.length !== 10 ||
       row.towers.some(tower => !tower || !Number.isInteger(tower.number) || tower.number < 1 || tower.number > 10 ||
         !Number.isInteger(tower.occupied) || tower.occupied < 0 || !Number.isInteger(tower.capacity) ||
-        tower.capacity < 1 || tower.occupied > tower.capacity) ||
+        tower.capacity < 1 || tower.occupied > tower.capacity || !validScreenDefenders(tower)) ||
       new Set(row.towers.map(tower => tower.number)).size !== 10) return null;
     return row;
   }));

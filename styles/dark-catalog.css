@@ -165,7 +165,28 @@ body{background:var(--canvas);color:var(--ink)}
   border-color: #8bd9ca;
   font-weight: 650;
 }
-.war-weekly-summary .war-tower-grid { list-style: none; padding: 0; }
+.war-weekly-summary summary h4 { margin: 0; }
+.war-weekly-positions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.war-weekly-positions li {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px;
+  background: #1b303a;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.war-weekly-positions img { object-fit: contain; }
+.war-weekly-positions strong { overflow-wrap: anywhere; }
+.war-weekly-positions small { color: var(--muted); }
 .war-weekly-changes {
   padding: 12px 14px;
   margin: 12px 0 16px;

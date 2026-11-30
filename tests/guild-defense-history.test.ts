@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 import { GuildWarPanel } from '../app/_components/guild-war-panel';
-import { GuildDefenseHistoryNav } from '../app/_components/guild-defense-history';
+import { GuildDefenseHistoryNav, WeeklyDefenseScreen } from '../app/_components/guild-defense-history';
 import { defenseWeek, defenseWeekLabel, selectPublishedGuildDefenseHistory, type PublishedGuildDefenseHistory } from '../lib/guild-war-history';
 
 const oldDeployment = {
@@ -16,6 +16,32 @@ const oldDeployment = {
 };
 
 describe('weekly guild defense navigation', () => {
+  it('opens the selected screen tower and shows photographed defenders in position order', () => {
+    vi.stubGlobal('React', React);
+    try {
+      const selected = { id: 'latest', week: '2026-12-01', capturedAt: '2026-11-30T14:26:12Z', kind: 'screen' as const };
+      const html = renderToStaticMarkup(React.createElement(WeeklyDefenseScreen, {
+        history: {
+          snapshots: [selected], selected, comparison: null,
+          screen: [
+            { number: 1, occupied: 1, capacity: 2 },
+            { number: 10, occupied: 1, capacity: 4, defenders: [{ name: '駐防者', level: 40, positions: [
+              { position: 2, character: null, element: null },
+              { position: 1, character: null, element: 'LIGHT' },
+            ] }] },
+          ],
+        },
+        towerCode: '10',
+      }));
+      expect(html).toContain('tower=10&amp;defense=latest#weekly-tower');
+      expect(html).toContain('主堡駐防名單');
+      expect(html).toContain('駐防者');
+      expect(html.indexOf('位置 1')).toBeLessThan(html.indexOf('位置 2'));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('counts Monday adjustment in the coming Tuesday cycle in Taipei', () => {
     expect(defenseWeek('2026-11-29T15:59:59Z')).toBe('2026-11-24');
     expect(defenseWeek('2026-11-29T16:00:00Z')).toBe('2026-12-01');
