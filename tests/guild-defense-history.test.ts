@@ -14,8 +14,8 @@ describe('weekly guild defense navigation', () => {
     expect(defenseWeek('2026-11-29T15:59:59Z')).toBe('2026-11-24');
     expect(defenseWeek('2026-11-29T16:00:00Z')).toBe('2026-12-01');
     expect(defenseWeek('2026-11-30T16:00:00Z')).toBe('2026-12-01');
-    expect(defenseWeekLabel('2026-12-01')).toBe('2026 年第 49 週');
-    expect(defenseWeekLabel(defenseWeek('2027-01-01T07:00:00Z'))).toBe('2026 年第 53 週');
+    expect(defenseWeekLabel('2026-12-01')).toBe('第 49 週 · 2026/12/01');
+    expect(defenseWeekLabel(defenseWeek('2027-01-01T07:00:00Z'))).toBe('第 53 週 · 2026/12/29');
   });
 
   it('selects the same tower overview from compressed and plain history', () => {
@@ -30,7 +30,7 @@ describe('weekly guild defense navigation', () => {
     expect(plain?.view.selected?.week).toBe('2026-12-01');
   });
 
-  it('uses week numbers and the acquisition order instead of dates in the switcher', () => {
+  it('labels each week with its Tuesday and lists acquisitions by order', () => {
     vi.stubGlobal('React', React);
     try {
       const history: PublishedGuildDefenseHistory = {
@@ -46,13 +46,13 @@ describe('weekly guild defense navigation', () => {
         publishedAt: history.snapshots[2].capturedAt,
         tower: '10',
       }));
-      expect(html).toContain('2026 年第 49 週');
-      expect(html).toContain('2026 年第 48 週');
+      expect(html).toContain('第 49 週 · 2026/12/01');
+      expect(html).toContain('第 48 週 · 2026/11/24');
       expect(html).toContain('第 2 次 · 畫面概況');
       expect(html).toContain('第 1 次 · 畫面概況');
       expect(html).toContain('defense=monday#defense');
       expect(html).toContain('defense=original#defense');
-      expect(html).not.toMatch(/原有快照|2026[-/]11|11\/30|12\/01/);
+      expect(html).not.toMatch(/原有快照|11\/26|11\/30/);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -75,7 +75,7 @@ describe('weekly guild defense navigation', () => {
         },
       }));
       expect(html).toContain('aria-label="每週防禦快照"');
-      expect(html).toContain('2026 年第 48 週');
+      expect(html).toContain('第 48 週 · 2026/11/24');
       expect(html).toContain('每週快照待同步');
       expect(html.indexOf('每週防禦快照')).toBeLessThan(html.indexOf('選擇防禦塔'));
     } finally {

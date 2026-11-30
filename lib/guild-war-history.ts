@@ -79,7 +79,7 @@ export function defenseWeekLabel(week: string) {
   const year = new Date(tuesday + 2 * dayMs).getUTCFullYear();
   const first = weekTuesday(new Date(Date.UTC(year, 0, 4)));
   const number = 1 + (tuesday - first.getTime()) / (7 * dayMs);
-  return `${year} 年第 ${number} 週`;
+  return `第 ${number} 週 · ${week.replaceAll('-', '/')}`;
 }
 
 async function screenHistory(guildAlias: string): Promise<ScreenCopy[]> {
