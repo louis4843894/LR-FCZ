@@ -15,6 +15,8 @@ python scripts/validate_site_display.py
 
 公會壓縮模型仍匯出到本機供驗證。更新這些模型後，在受控環境載入既有同步變數，執行 `python scripts/sync_guild_access_display.py --apply` 發布到私有資料表。省略 `--apply` 時只核對本機匯出，無需連線。公會模型不得提交到公開 Git。
 
+只更新一個公會的每週防禦時，使用 `python scripts/sync_guild_access_display.py --guild <公會頁別名> --refresh-weekly --apply`。同步程式保留此公會原有的顯示欄位及已刊登的快照，並核對匿名存取確實受阻。每週畫面只發布可顯示的塔狀態與計數，截圖仍存於本機。
+
 中途中斷可指定該次 `data/research/runtime.private/site-display-<時間>` 目錄作 `--resume`，重用已驗證的顯示片段。若原始有效資料已更新，應開啟新一輪匯出，不混用舊片段。
 
 ## 顯示與隱私邊界

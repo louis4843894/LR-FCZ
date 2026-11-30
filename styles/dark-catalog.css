@@ -136,3 +136,68 @@ body{background:var(--canvas);color:var(--ink)}
   flex: 0 0 auto;
   white-space: nowrap;
 }
+.war-history {
+  margin: 14px 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #162731;
+}
+.war-weekly-nav, .war-version-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.war-weekly-nav > strong { margin-right: 4px; }
+.war-version-nav { margin-top: 10px; }
+.war-weekly-nav a, .war-version-nav a {
+  padding: 6px 11px;
+  border: 1px solid #415866;
+  border-radius: 8px;
+  color: #d8e8ef;
+  text-decoration: none;
+}
+.war-version-nav a { font-size: .82rem; }
+.war-weekly-nav a:hover, .war-version-nav a:hover { border-color: #8bd9ca; }
+.war-weekly-nav a[aria-current], .war-version-nav a[aria-current] {
+  color: #edfffa;
+  background: #2e5753;
+  border-color: #8bd9ca;
+  font-weight: 650;
+}
+.war-weekly-summary .war-tower-grid { list-style: none; padding: 0; }
+.war-weekly-changes {
+  padding: 12px 14px;
+  margin: 12px 0 16px;
+  background: #172a36;
+  border: 1px solid #38525f;
+  border-left: 3px solid #83c7e5;
+  border-radius: 9px;
+}
+.war-weekly-changes h4 { margin: 0 0 8px; }
+.war-weekly-changes p { margin: 0; }
+.war-weekly-changes ul { list-style: none; margin: 0; padding: 0; }
+.war-weekly-changes li {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.war-change-badge, .war-tower-changed {
+  display: inline-block;
+  width: fit-content;
+  flex: 0 0 auto;
+  border-radius: 4px;
+  padding: 2px 6px;
+  color: #231700;
+  background: #f6ce83;
+  font-size: .76rem;
+  font-weight: 700;
+}
+.war-change-badge[data-kind='character'] { color: #321520; background: #ffafc3; }
+.war-change-badge[data-kind='order'] { color: #0d2938; background: #9cd9f6; }
+.war-change-badge[data-kind='equipment'] { color: #301e02; background: #ffcf7a; }
+.war-change-badge[data-kind='affix'] { color: #291647; background: #d8baff; }

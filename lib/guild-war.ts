@@ -60,10 +60,10 @@ async function readTowerScreenObservations(guildAlias: string, deployment: WarRe
   return observations;
 }
 
-export async function getGuildWar(guildAlias:string, memberLevels?: ReadonlyMap<string, number>){
+export async function getGuildWar(guildAlias:string, memberLevels?: ReadonlyMap<string, number>, archivedDeployment?: WarRecord){
  const records=(await readGuildWarStore() as WarRecord[]).filter(r=>alias(r.guildId)===guildAlias);
  const overview=records.find(r=>r.sourceKind==='verified-guildwar-overview'&&r.kind==='overview');
- const deployment=records.find(r=>r.sourceKind==='verified-guildwar-tower-deployments'&&r.kind==='deployed_defense');
+ const deployment=archivedDeployment??records.find(r=>r.sourceKind==='verified-guildwar-tower-deployments'&&r.kind==='deployed_defense');
  const configured=records.filter(r=>r.sourceKind==='verified-guildwar-saved-configuration'&&r.kind==='saved_configuration'&&r.deploymentState==='unconfirmed');
  if(!overview&&!configured.length&&!deployment)return null;
  const observations:string[]=[];
@@ -76,10 +76,11 @@ export async function getGuildWar(guildAlias:string, memberLevels?: ReadonlyMap<
  const progressKeys:string[]=[];
  for(const r of configured)for(const t of r.teams??[])for(const u of t.units)progressKeys.push(characterProgressKey('guildwar-saved',r.sourceId,r.playerId!,t.teamNo,u.position));
  for(const tower of deployment?.towers??[])for(const d of tower.defenders??[])for(const t of d.teams)for(const u of t.units)progressKeys.push(characterProgressKey('guildwar',deployment!.sourceId,d.playerId,t.teamNo,u.position,tower.code));
- const [rolls,labels,progress,screenObservations]=await Promise.all([readNativeGearRolls(observations,'guildwar'),getNativeGearLabelMap(),readCharacterInstanceProgress(progressKeys),readTowerScreenObservations(guildAlias,deployment)]);
+ const [rolls,labels,progress,screenObservations]=await Promise.all([readNativeGearRolls(observations,'guildwar'),getNativeGearLabelMap(),readCharacterInstanceProgress(progressKeys),readTowerScreenObservations(guildAlias,archivedDeployment?undefined:deployment)]);
  const [characters,gear]=configured.length||deployment?await Promise.all([getCharacterReference(),getVerifiedEquipmentList()]):[null,[]];
  const names=new Map(characters?.records.map(r=>[r.characterId,r])??[]);const equipment=new Map(gear.map(r=>[r.itemCode,r]));
- const allUnits=records.flatMap(r=>[...(r.teams??[]),...(r.towers??[]).flatMap(t=>(t.defenders??[]).flatMap(d=>d.teams))]).flatMap(t=>t.units);
+ const displayRecords=archivedDeployment?[...configured,archivedDeployment]:records;
+ const allUnits=displayRecords.flatMap(r=>[...(r.teams??[]),...(r.towers??[]).flatMap(t=>(t.defenders??[]).flatMap(d=>d.teams))]).flatMap(t=>t.units);
  const native=characters?.nativeSha?await readCharacterNativeStore(characters.nativeSha,[...new Set(allUnits.map(u=>u.characterId))]):null;
  const usedCodes=new Set(allUnits.flatMap(u=>Object.values(u.equipment).flatMap(e=>e.equipmentId?[e.equipmentId]:[])));
  const displayEquipment=new Map(await Promise.all([...usedCodes].map(async code=>{

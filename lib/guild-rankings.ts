@@ -4,6 +4,7 @@ import {createHash} from "node:crypto";
 import {readRankedGuildStore,readGuildWarStore} from "./local-game-data";
 import {getGuildWar,type WarRecord} from "./guild-war";
 import {displaySourceText} from "./display-text";
+import type {PublishedGuildDefenseHistory} from './guild-war-history';
 
 type Guild={guildId:string;rank:number;score:number;name:string;gradeId:number;gradeLabel:string;memberCount:number;memberCapacity:number;level:number;nationalFlag:string;retrievedAt:string};
 type Roster={guildId:string;name:string;level:number;capturedAt:string;observedMemberTotal:number;memberCapacity:number;membersRetrieved:number;membershipComplete:boolean;members:{playerId:string;name:string;level:number;role:string}[]};
@@ -51,18 +52,20 @@ async function getLocalGuildRankings(){
     defenseTeams:warRecords.filter(r=>rankedGuildIds.has(r.guildId)&&r.kind==='deployed_defense').reduce((n,r)=>n+(r.towers??[]).reduce((m,t)=>m+(t.defenders??[]).reduce((k,d)=>k+d.teams.length,0),0),0)};
 }
 
-export async function getRankedGuild(guildAlias:string,client?:SupabaseClient):Promise<Awaited<ReturnType<typeof getLocalRankedGuild>>>{
+type RankedGuildData = NonNullable<Awaited<ReturnType<typeof getLocalRankedGuild>>> & {weeklyDefense?: PublishedGuildDefenseHistory};
+
+export async function getRankedGuild(guildAlias:string,client?:SupabaseClient,archivedDeployment?:WarRecord):Promise<RankedGuildData | null>{
   if(!/^[a-f0-9]{20}$/.test(guildAlias))return null;
-  if(process.env.NODE_ENV!=='production')return getLocalRankedGuild(guildAlias);
-  const data=await readGuildDisplay<Awaited<ReturnType<typeof getLocalRankedGuild>>>(`guild-${guildAlias}`,client);
+  if(process.env.NODE_ENV!=='production')return getLocalRankedGuild(guildAlias,archivedDeployment);
+  const data=await readGuildDisplay<RankedGuildData>(`guild-${guildAlias}`,client);
   if(!data?.war?.overview)return data;
   return {...data,war:{...data.war,overview:{...data.war.overview,ageHours:Math.max(0,Math.floor((Date.now()-Date.parse(data.war.overview.capturedAt))/3600000))}}};
 }
-async function getLocalRankedGuild(guildAlias:string){
+async function getLocalRankedGuild(guildAlias:string,archivedDeployment?:WarRecord){
   if(!/^[a-f0-9]{20}$/.test(guildAlias))return null;
   const summary=await getGuildRankings();const guild=summary?.guilds.find(g=>g.alias===guildAlias);if(!guild)return null;
   const store=await readRankedGuildStore();const roster=(store?.rosters as Roster[]).find(r=>alias(r.guildId)===guildAlias);
-  const war=await getGuildWar(guildAlias,new Map(roster?.members.map(m=>[m.playerId,m.level])));
+  const war=await getGuildWar(guildAlias,new Map(roster?.members.map(m=>[m.playerId,m.level])),archivedDeployment);
   return {guild,rankingCapturedAt:summary!.capturedAt,war,roster:roster?{
     capturedAt:roster.capturedAt,observedTotal:roster.observedMemberTotal,capacity:roster.memberCapacity,
     complete:roster.membershipComplete,members:roster.members.map(m=>({alias:alias(JSON.stringify([roster.guildId,m.playerId])),name:displaySourceText(m.name),role:role(m.role),

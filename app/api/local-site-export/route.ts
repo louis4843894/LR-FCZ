@@ -12,10 +12,12 @@ import {pvpViewerTeams,viewerReference} from '../../../lib/defense-viewer-data';
 import {localDatabase,readCharacterDetailStore,readCharacterNativeStore,readRankingStore} from '../../../lib/local-game-data';
 import {activePvpScope} from '../../../lib/pvp-scopes';
 import {assertSiteDisplaySafe,type DisplayDefense} from '../../../lib/site-display-contract';
+import {exportGuildDefenseHistory} from '../../../lib/guild-war-history';
 
 export const dynamic='force-dynamic';
 const hash=(s:string,n=12)=>createHash('sha256').update(s).digest('hex').slice(0,n);
 const safeResponse=(data:unknown)=>{assertSiteDisplaySafe(data);return Response.json(data,{headers:{'Cache-Control':'no-store'}});};
+const guildDisplay=(data:unknown)=>JSON.parse(JSON.stringify(data,(key,value)=>key==='effectIdentifiers'?undefined:key==='reference'?viewerReference(value):value));
 
 /** Local-only read/export boundary. It cannot fetch game data or publish files. */
 export async function GET(request:Request){
@@ -38,12 +40,17 @@ export async function GET(request:Request){
     }finally{db.close();}
   }
   if(part==='guilds')return safeResponse(await getGuildRankings());
+  if(part==='guild-weekly'){
+    const weekly=await exportGuildDefenseHistory(url.searchParams.get('alias')??'');
+    return weekly?safeResponse(guildDisplay(weekly)):new Response(null,{status:404});
+  }
   if(part==='guild'){
-    const data=await getRankedGuild(url.searchParams.get('alias')??'');if(!data)return new Response(null,{status:404});
+    const alias=url.searchParams.get('alias')??'';
+    const data=await getRankedGuild(alias);if(!data)return new Response(null,{status:404});
     // Personal saved configurations and research-only raw grades are not published.
     if(data.war)data.war.savedConfigurations=[];
-    const display=JSON.parse(JSON.stringify(data,(key,value)=>key==='effectIdentifiers'?undefined:key==='reference'?viewerReference(value):value));
-    return safeResponse(display);
+    const weeklyDefense=await exportGuildDefenseHistory(alias);
+    return safeResponse(guildDisplay(weeklyDefense?{...data,weeklyDefense}:data));
   }
   if(part==='pvp-index')return safeResponse((await getPvpRankings())?.scopes??[]);
   if(part==='pvp'){

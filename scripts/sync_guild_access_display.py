@@ -6,8 +6,10 @@ import hashlib
 import json
 import os
 import re
+from urllib.parse import urlencode
+from urllib.request import urlopen
 
-from export_site_display import ROOT, assert_safe
+from export_site_display import ASSET, ORIGIN, ROOT, assert_safe, rewrite, strings, validate_png
 from import_supabase import anon_client, rpc, service_client, SupabaseApiError
 
 
@@ -34,16 +36,67 @@ def load_guild_models():
     return models
 
 
+def load_weekly_history(guild_alias):
+    url = ORIGIN + '/api/local-site-export?' + urlencode({'part': 'guild-weekly', 'alias': guild_alias})
+    with urlopen(url, timeout=120) as response:
+        history = json.load(response)
+    ids = [row['id'] for row in history['snapshots']]
+    if not ids or len(ids) != len(set(ids)) or set(ids) != set(history['versions']):
+        raise ValueError('Weekly guild display snapshots are incomplete')
+    assert_safe(history)
+
+    manifest = json.loads((ROOT / 'data/site-display/manifest.json').read_bytes())
+    assets = {}
+    for row in manifest['assets']:
+        match = re.fullmatch(r'/site-assets/(characters|gear)/([A-Za-z0-9_-]{1,160})\.([a-f0-9]{12})\.png', row['url'])
+        if match and match[3] == row['sha256'][:12]:
+            assets.setdefault((match[1], match[2]), []).append(row)
+    urls = {}
+    for local in sorted({value for value in strings(history) if ASSET.fullmatch(value)}):
+        matches = assets.get(ASSET.fullmatch(local).groups(), [])
+        if len(matches) != 1:
+            raise ValueError('Weekly guild history refers to a PNG outside the validated public catalog')
+        public, expected = matches[0]['url'], matches[0]['sha256']
+        png = (ROOT / 'public' / public.lstrip('/')).read_bytes()
+        validate_png(png)
+        if hashlib.sha256(png).hexdigest() != expected:
+            raise ValueError('Weekly guild history public asset checksum mismatch')
+        urls[local] = public
+    display = rewrite(history, urls)
+    assert_safe(display)
+    return display
+
+
+def merge_weekly_history(previous, new):
+    if not previous:
+        return new
+    snapshots = {row['id']: row for row in previous['snapshots']}
+    snapshots.update((row['id'], row) for row in new['snapshots'])
+    return {
+        'snapshots': sorted(snapshots.values(), key=lambda row: row['capturedAt'], reverse=True),
+        'versions': {**previous['versions'], **new['versions']},
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--guild", help="Publish only the detail model for this public guild alias")
+    parser.add_argument("--refresh-weekly", action="store_true", help="Add weekly snapshots to the existing private guild model")
     args = parser.parse_args()
-    models = load_guild_models()
-    if args.guild:
-        models = [row for row in models if row["name"] == "guild-" + args.guild]
-        if not models:
-            parser.error("Guild alias is missing from the validated snapshot")
+    if args.refresh_weekly:
+        if not args.guild or not re.fullmatch('[a-f0-9]{20}', args.guild):
+            parser.error('--refresh-weekly requires a valid --guild alias')
+        weekly = load_weekly_history(args.guild)
+        if not args.apply:
+            print(f"Validated {len(weekly['snapshots'])} weekly guild snapshots. No remote changes.")
+            return
+    else:
+        models = load_guild_models()
+        if args.guild:
+            models = [row for row in models if row["name"] == "guild-" + args.guild]
+            if not models:
+                parser.error("Guild alias is missing from the validated snapshot")
     if not args.apply:
         print(f"Validated {len(models)} guild display models. No remote changes.")
         return
@@ -61,6 +114,15 @@ def main():
                 raise
         else:
             raise RuntimeError("Anonymous guild data access was not denied")
+    if args.refresh_weekly:
+        name = 'guild-' + args.guild
+        current = client.request('GET', endpoint, params={'name': 'eq.' + name, 'select': 'name,model'})
+        if len(current) != 1 or current[0]['name'] != name:
+            raise RuntimeError('The existing private guild display was not found')
+        model = current[0]['model']
+        published = merge_weekly_history(model.get('weeklyDefense'), weekly)
+        models = [{'name': name, 'model': {**model, 'weeklyDefense': published}}]
+        assert_safe(models)
     saved = client.request("POST", endpoint, params={"on_conflict": "name", "select": "name"},
                            payload=models, prefer="resolution=merge-duplicates,return=representation")
     if {row["name"] for row in saved} != {row["name"] for row in models}:
